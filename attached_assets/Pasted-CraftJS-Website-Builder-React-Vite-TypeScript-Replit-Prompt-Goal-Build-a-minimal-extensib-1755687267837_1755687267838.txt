@@ -1,0 +1,479 @@
+CraftJS Website Builder — React + Vite + TypeScript (Replit Prompt)
+
+Goal: Build a minimal, extensible website builder using Craft.js with:
+	•	Left Sidebar: draggable elements (+ props editor)
+	•	Top Header: page selector, Save / Load / Preview actions
+	•	Main Canvas: CraftJS editor surface with zoom & grid
+	•	Multi-page support with JSON export/import
+
+No marketing/landing pages—only the app.
+
+⸻
+
+Tech Stack
+	•	React 18, TypeScript, Vite
+	•	Craft.js (drag/drop editor)
+	•	Zustand (light state store for pages)
+	•	Tailwind CSS (quick UI)
+	•	class-variance-authority & clsx (optional, for styling ergonomics)
+
+⸻
+
+1) Project Setup (Replit)
+	1.	Create Replit → “Vite + React + TypeScript”.
+	2.	Install deps:
+
+npm i @craftjs/core zustand
+npm i -D tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+npm i clsx class-variance-authority
+
+
+	3.	tailwind.config.js
+
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: { extend: {} },
+  plugins: [],
+}
+
+
+	4.	src/index.css
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Optional: editor helpers */
+.craft-selected { outline: 2px solid #3b82f6; }
+.craft-hovered { outline: 1px dashed #93c5fd; }
+
+
+	5.	vite.config.ts (default is fine)
+
+⸻
+
+2) App Structure
+
+src/
+  main.tsx
+  App.tsx
+  index.css
+
+  editor/
+    EditorCanvas.tsx
+    Sidebar.tsx
+    Topbar.tsx
+    SettingsPanel.tsx
+    elements/
+      index.ts
+      Container.tsx
+      Text.tsx
+      Button.tsx
+      Image.tsx
+
+  store/
+    pages.ts
+
+  utils/
+    download.ts
+    upload.ts
+
+
+⸻
+
+3) Global Page Store (Zustand)
+
+src/store/pages.ts
+
+import { create } from 'zustand';
+
+export type Page = { id: string; name: string; json?: string };
+type PagesState = {
+  pages: Page[];
+  currentId: string;
+  setCurrent: (id: string) => void;
+  upsert: (page: Page) => void;
+  remove: (id: string) => void;
+};
+
+const initial = [
+  { id: 'home', name: 'Home', json: '' },
+  { id: 'about', name: 'About', json: '' },
+];
+
+export const usePages = create<PagesState>((set, get) => ({
+  pages: initial,
+  currentId: 'home',
+  setCurrent: (id) => set({ currentId: id }),
+  upsert: (page) => {
+    const pages = get().pages;
+    const idx = pages.findIndex(p => p.id === page.id);
+    if (idx >= 0) pages[idx] = { ...pages[idx], ...page };
+    else pages.push(page);
+    set({ pages: [...pages] });
+  },
+  remove: (id) => set({ pages: get().pages.filter(p => p.id !== id) }),
+}));
+
+
+⸻
+
+4) CraftJS Elements
+
+Element API rule: export a React component with Craft rules, and a craft config with related: { settings: SettingsComponent } if it has editable props.
+
+4.1 Container
+
+src/editor/elements/Container.tsx
+
+import { useNode } from '@craftjs/core';
+import React from 'react';
+type Props = { padding?: number; background?: string; align?: 'left'|'center'|'right' };
+export const Container: React.FC<React.PropsWithChildren<Props>> = ({ padding=16, background='#ffffff', align='left', children }) => {
+  const { connectors: { connect, drag }, selected, hovered } = useNode((state) => ({
+    selected: state.events.selected,
+    hovered: state.events.hovered,
+  }));
+  return (
+    <div
+      ref={ref => connect(drag(ref as any))}
+      className={`${selected ? 'craft-selected' : hovered ? 'craft-hovered' : ''}`}
+      style={{ padding, background, textAlign: align as any, minHeight: 40 }}
+    >
+      {children}
+    </div>
+  );
+};
+(Container as any).craft = {
+  displayName: 'Container',
+  props: { padding: 16, background: '#ffffff', align: 'left' },
+  related: {
+    settings: ({ padding, background, align, ...rest }: Props) => {
+      // simple inline settings, could move to SettingsPanel
+      return (
+        <div className="space-y-2 p-2 text-sm">
+          <label className="block">Padding
+            <input type="number" defaultValue={padding ?? 16}
+              onChange={(e)=> (rest as any).setProp((p: Props)=> p.padding = Number(e.target.value))}
+              className="w-full border rounded p-1"/>
+          </label>
+          <label className="block">Background
+            <input type="color" defaultValue={background ?? '#ffffff'}
+              onChange={(e)=> (rest as any).setProp((p: Props)=> p.background = e.target.value)}
+              className="w-full border rounded p-1"/>
+          </label>
+          <label className="block">Align
+            <select defaultValue={align ?? 'left'}
+              onChange={(e)=> (rest as any).setProp((p: Props)=> p.align = e.target.value as any)}
+              className="w-full border rounded p-1">
+              <option>left</option><option>center</option><option>right</option>
+            </select>
+          </label>
+        </div>
+      );
+    }
+  },
+  rules: { canDrag: () => true, canMoveIn: () => true }
+};
+
+4.2 Text
+
+src/editor/elements/Text.tsx
+
+import { useNode } from '@craftjs/core';
+export const Text = ({ text = 'Edit me', fontSize = 16 }: { text?: string; fontSize?: number }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return (
+    <p ref={ref => connect(drag(ref as any))} style={{ fontSize }}>
+      {text}
+    </p>
+  );
+};
+(Text as any).craft = {
+  displayName: 'Text',
+  props: { text: 'Edit me', fontSize: 16 },
+};
+
+4.3 Button
+
+src/editor/elements/Button.tsx
+
+import { useNode } from '@craftjs/core';
+export const Button = ({ label = 'Click', href = '#' }: { label?: string; href?: string }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return (
+    <a ref={ref => connect(drag(ref as any))}
+       href={href}
+       className="inline-flex items-center rounded-md border px-3 py-1 hover:bg-gray-50">
+      {label}
+    </a>
+  );
+};
+(Button as any).craft = { displayName: 'Button', props: { label: 'Click', href: '#' } };
+
+4.4 Image
+
+src/editor/elements/Image.tsx
+
+import { useNode } from '@craftjs/core';
+export const Image = ({ src = 'https://picsum.photos/400/200', alt = 'image', width = 400 }: { src?: string; alt?: string; width?: number }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <img ref={ref => connect(drag(ref as any))} src={src} alt={alt} width={width} />;
+};
+(Image as any).craft = { displayName: 'Image', props: { src: 'https://picsum.photos/400/200', alt: 'image', width: 400 } };
+
+4.5 Resolver
+
+src/editor/elements/index.ts
+
+export { Container } from './Container';
+export { Text } from './Text';
+export { Button } from './Button';
+export { Image } from './Image';
+
+export const resolver = { Container, Text, Button, Image };
+
+
+⸻
+
+5) Editor Shell (Topbar, Sidebar, Settings Panel, Canvas)
+
+5.1 Topbar
+
+src/editor/Topbar.tsx
+
+import { useEditor } from '@craftjs/core';
+import { usePages } from '../store/pages';
+import { download } from '../utils/download';
+import { upload } from '../utils/upload';
+
+export const Topbar = () => {
+  const { actions, query } = useEditor();
+  const { pages, currentId, setCurrent, upsert } = usePages();
+
+  const save = () => {
+    const json = query.serialize();
+    upsert({ id: currentId, name: pages.find(p=>p.id===currentId)?.name || currentId, json });
+    localStorage.setItem('pages', JSON.stringify(pages));
+  };
+  const load = (json?: string) => { if (json) actions.deserialize(json); };
+  const exportJson = () => download(`${currentId}.json`, query.serialize());
+  const importJson = async () => { const text = await upload(); load(text); };
+
+  return (
+    <div className="w-full border-b flex items-center gap-2 p-2">
+      <select value={currentId} onChange={(e)=> setCurrent(e.target.value)} className="border rounded px-2 py-1">
+        {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <button className="border rounded px-3 py-1" onClick={save}>Save</button>
+      <button className="border rounded px-3 py-1" onClick={()=> load(pages.find(p=>p.id===currentId)?.json)}>Load</button>
+      <button className="border rounded px-3 py-1" onClick={exportJson}>Export</button>
+      <button className="border rounded px-3 py-1" onClick={importJson}>Import</button>
+      <button className="border rounded px-3 py-1 ml-auto" onClick={()=>window.open('/preview','_blank')}>Preview</button>
+    </div>
+  );
+};
+
+5.2 Sidebar (Draggables)
+
+src/editor/Sidebar.tsx
+
+import { Element, useEditor } from '@craftjs/core';
+import { Container } from './elements/Container';
+import { Text } from './elements/Text';
+import { Button } from './elements/Button';
+import { Image } from './elements/Image';
+
+const DraggableItem = ({ children }: React.PropsWithChildren) => {
+  const { connectors } = useEditor();
+  return (
+    <div ref={ref => connectors.create(ref as any, children as any)}
+         className="border rounded p-2 cursor-move hover:bg-gray-50">
+      {(children as any).type?.craft?.displayName || 'Item'}
+    </div>
+  );
+};
+
+export const Sidebar = () => (
+  <div className="w-64 border-r p-2 space-y-2">
+    <div className="text-xs uppercase text-gray-500">Elements</div>
+    <DraggableItem><Element is={Container} canvas /></DraggableItem>
+    <DraggableItem><Text /></DraggableItem>
+    <DraggableItem><Button /></DraggableItem>
+    <DraggableItem><Image /></DraggableItem>
+  </div>
+);
+
+5.3 Settings Panel (Selected node props)
+
+src/editor/SettingsPanel.tsx
+
+import { useEditor, useNode } from '@craftjs/core';
+
+const SelectedInfo = () => {
+  const { id, name, related } = useNode(node => ({
+    id: node.id,
+    name: (node.data.custom?.displayName as string) || node.data.displayName,
+    related: node.related,
+  }));
+  const Settings = related?.settings as any;
+  return (
+    <div className="space-y-2">
+      <div className="font-medium">{name}</div>
+      {Settings ? <Settings /> : <div className="text-sm text-gray-500">No settings</div>}
+      <div className="text-xs text-gray-400">Node ID: {id}</div>
+    </div>
+  );
+};
+
+export const SettingsPanel = () => {
+  const { selected } = useEditor((state) => {
+    const selected = state.events.selected;
+    return { selected: selected.size ? Array.from(selected)[0] : null };
+  });
+  return (
+    <div className="w-72 border-l p-2">
+      <div className="text-xs uppercase text-gray-500 mb-2">Settings</div>
+      {selected ? <SelectedInfo /> : <div className="text-sm text-gray-500">Select an element</div>}
+    </div>
+  );
+};
+
+5.4 Editor Canvas
+
+src/editor/EditorCanvas.tsx
+
+import { Editor, Frame, Element } from '@craftjs/core';
+import { resolver } from './elements';
+import { Container } from './elements/Container';
+import { Text } from './elements/Text';
+
+export const EditorCanvas = () => {
+  return (
+    <Editor resolver={resolver}>
+      <div className="flex h-[calc(100vh-48px)]">
+        {/* Sidebar */}{/* mounted in App */}
+        {/* Canvas */}
+        <div className="flex-1 bg-[conic-gradient(at_top_left,_#f8fafc,_#fff)] p-6 overflow-auto">
+          <div className="mx-auto bg-white border rounded-lg min-h-[70vh] p-4">
+            <Frame>
+              <Element is={Container} canvas padding={24} background="#ffffff">
+                <Text text="Welcome to your page" fontSize={24} />
+              </Element>
+            </Frame>
+          </div>
+        </div>
+        {/* Settings */}{/* mounted in App */}
+      </div>
+    </Editor>
+  );
+};
+
+
+⸻
+
+6) Utilities (Export/Import)
+
+src/utils/download.ts
+
+export const download = (filename: string, text: string) => {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+};
+
+src/utils/upload.ts
+
+export const upload = (): Promise<string> =>
+  new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return resolve('');
+      const text = await file.text();
+      resolve(text);
+    };
+    input.click();
+  });
+
+
+⸻
+
+7) App Entry
+
+src/App.tsx
+
+import { Sidebar } from './editor/Sidebar';
+import { Topbar } from './editor/Topbar';
+import { SettingsPanel } from './editor/SettingsPanel';
+import { EditorCanvas } from './editor/EditorCanvas';
+
+export default function App() {
+  return (
+    <div className="h-screen flex flex-col">
+      <Topbar />
+      <div className="flex flex-1">
+        <Sidebar />
+        <EditorCanvas />
+        <SettingsPanel />
+      </div>
+    </div>
+  );
+}
+
+src/main.tsx
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode><App /></React.StrictMode>
+);
+
+index.html (default Vite, ensure root div exists)
+
+⸻
+
+8) Preview Route (Optional Minimal)
+
+Create a simple /preview that reads the current page JSON from localStorage and renders a Frame. You can add a separate Preview.tsx and a tiny client-side router if needed. For now, the Topbar’s Preview can just open the same app in a new tab (or implement later).
+
+⸻
+
+9) Nice-to-Haves (Backlog)
+	•	Grid overlay & zoom controls
+	•	Snap-to-grid, alignment guides
+	•	Undo/redo (CraftJS supports history)
+	•	Keyboard shortcuts (delete, duplicate, arrow move)
+	•	Per-element settings panels with better UX
+	•	Image upload (Replit file system) + asset manager
+	•	Component library & templates (Hero, Pricing, Footer)
+	•	Publish to static HTML (server-side serialization)
+
+⸻
+
+10) Scripts
+	•	Dev: npm run dev
+	•	Build: npm run build
+	•	Preview: npm run preview
+
+⸻
+
+Acceptance Criteria
+	•	Drag components from Sidebar into Canvas
+	•	Select elements and tweak props in Settings
+	•	Switch between pages using Topbar selector
+	•	Save/Load current page to/from memory
+	•	Export/Import JSON works
+	•	Clean UI with Tailwind; no extra pages beyond the editor
+
+⸻
+
+That’s it. This is a focused scaffold for a CraftJS-based Website Builder in React + Vite + TS, ready to run on Replit.
