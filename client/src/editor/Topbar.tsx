@@ -287,7 +287,7 @@ export const Topbar = ({
         </div>
         <button 
           onClick={preview}
-          className="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+          className="flex items-center px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
           data-testid="button-preview"
         >
           <Eye className="h-3 w-3 mr-1.5" />

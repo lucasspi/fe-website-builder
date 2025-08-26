@@ -43,7 +43,7 @@ const SelectedInfo = ({ nodeId }: { nodeId: string }) => {
         <div className="flex gap-2">
           <button 
             onClick={duplicateElement}
-            className="flex-1 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
+            className="flex items-center justify-center flex-1 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
             data-testid="button-duplicate-element"
           >
             <Copy className="h-3 w-3 mr-1" />
@@ -51,7 +51,7 @@ const SelectedInfo = ({ nodeId }: { nodeId: string }) => {
           </button>
           <button 
             onClick={deleteElement}
-            className="flex-1 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
+            className="flex items-center justify-center flex-1 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
             data-testid="button-delete-element"
           >
             <Trash2 className="h-3 w-3 mr-1" />
