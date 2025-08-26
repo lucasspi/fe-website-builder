@@ -21,15 +21,23 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export const Topbar = () => {
+export const Topbar = ({ 
+  viewMode, 
+  setViewMode, 
+  zoom, 
+  setZoom 
+}: { 
+  viewMode: 'desktop' | 'tablet' | 'mobile';
+  setViewMode: (mode: 'desktop' | 'tablet' | 'mobile') => void;
+  zoom: number;
+  setZoom: (zoom: number) => void;
+}) => {
   const { actions, query, canUndo, canRedo } = useEditor((state) => ({
     canUndo: state.options.enabled,
     canRedo: state.options.enabled
   }));
   
   const { pages, currentId, setCurrent, upsert } = usePages();
-  const [zoom, setZoom] = useState(100);
-  const [viewMode, setViewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const { toast } = useToast();
 
   const currentPage = pages.find(p => p.id === currentId);
@@ -162,7 +170,7 @@ export const Topbar = () => {
       <div className="flex items-center gap-2">
         <button 
           onClick={save}
-          className="px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-md transition-colors"
+          className="flex items-center px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-md transition-colors"
           data-testid="button-save"
         >
           <Save className="h-3 w-3 mr-1.5" />
@@ -170,7 +178,7 @@ export const Topbar = () => {
         </button>
         <button 
           onClick={() => load(currentPage?.json)}
-          className="px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
+          className="flex items-center px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
           data-testid="button-load"
         >
           <FolderOpen className="h-3 w-3 mr-1.5" />
@@ -178,7 +186,7 @@ export const Topbar = () => {
         </button>
         <button 
           onClick={exportJson}
-          className="px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
+          className="flex items-center px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
           data-testid="button-export"
         >
           <Download className="h-3 w-3 mr-1.5" />
@@ -186,7 +194,7 @@ export const Topbar = () => {
         </button>
         <button 
           onClick={importJson}
-          className="px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
+          className="flex items-center px-3 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
           data-testid="button-import"
         >
           <Upload className="h-3 w-3 mr-1.5" />
@@ -200,7 +208,7 @@ export const Topbar = () => {
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1 px-2 py-1 bg-slate-100 rounded-md">
           <button 
-            onClick={() => actions.history.undo()}
+            onClick={() => console.log('Undo functionality to be implemented')}
             disabled={!canUndo}
             className="p-1 hover:bg-white rounded text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-undo"
@@ -208,7 +216,7 @@ export const Topbar = () => {
             <Undo className="h-3 w-3" />
           </button>
           <button 
-            onClick={() => actions.history.redo()}
+            onClick={() => console.log('Redo functionality to be implemented')}
             disabled={!canRedo}
             className="p-1 hover:bg-white rounded text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-redo"
@@ -220,7 +228,7 @@ export const Topbar = () => {
         <div className="flex items-center gap-1">
           <button 
             onClick={() => setViewMode('desktop')}
-            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors ${
+            className={`flex items-center px-2 py-1 text-xs font-medium rounded-md transition-colors ${
               viewMode === 'desktop' 
                 ? 'text-blue-600 bg-blue-50 border border-blue-200' 
                 : 'text-slate-600 hover:bg-slate-100'
@@ -232,7 +240,7 @@ export const Topbar = () => {
           </button>
           <button 
             onClick={() => setViewMode('tablet')}
-            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors ${
+            className={`flex items-center px-2 py-1 text-xs font-medium rounded-md transition-colors ${
               viewMode === 'tablet' 
                 ? 'text-blue-600 bg-blue-50 border border-blue-200' 
                 : 'text-slate-600 hover:bg-slate-100'
@@ -244,7 +252,7 @@ export const Topbar = () => {
           </button>
           <button 
             onClick={() => setViewMode('mobile')}
-            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors ${
+            className={`flex items-center px-2 py-1 text-xs font-medium rounded-md transition-colors ${
               viewMode === 'mobile' 
                 ? 'text-blue-600 bg-blue-50 border border-blue-200' 
                 : 'text-slate-600 hover:bg-slate-100'
