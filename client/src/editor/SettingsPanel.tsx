@@ -1,15 +1,12 @@
-import { useEditor, useNode } from '@craftjs/core';
+import { useEditor, NodeProvider } from '@craftjs/core';
 import { Copy, Trash2, MousePointer } from 'lucide-react';
 
-const SelectedInfo = () => {
-  const { id, name, related, actions } = useNode((node) => ({
-    id: node.id,
-    name: node.data.custom?.displayName || node.data.displayName,
-    related: node.related,
-  }));
-  
+const SelectedInfo = ({ nodeId }: { nodeId: string }) => {
   const { actions: editorActions, query } = useEditor();
   
+  const node = query.node(nodeId).get();
+  const name = node?.data.custom?.displayName || node?.data.displayName || 'Unknown';
+  const related = node?.related;
   const Settings = related && typeof related === 'object' ? (related as any)?.settings : null;
 
   const duplicateElement = () => {
@@ -17,7 +14,7 @@ const SelectedInfo = () => {
   };
 
   const deleteElement = () => {
-    editorActions.delete(id);
+    editorActions.delete(nodeId);
   };
 
   return (
@@ -28,13 +25,15 @@ const SelectedInfo = () => {
         </div>
         <div>
           <div className="text-sm font-medium text-slate-800" data-testid="text-element-name">{name}</div>
-          <div className="text-xs text-slate-500" data-testid="text-element-id">{id}</div>
+          <div className="text-xs text-slate-500" data-testid="text-element-id">{nodeId}</div>
         </div>
       </div>
       
       <div className="p-4">
         {Settings ? (
-          <Settings />
+          <NodeProvider id={nodeId}>
+            <Settings />
+          </NodeProvider>
         ) : (
           <div className="text-sm text-slate-500" data-testid="text-no-settings">No settings available</div>
         )}
@@ -78,7 +77,7 @@ export const SettingsPanel = () => {
 
       <div className="flex-1 overflow-y-auto">
         {selected ? (
-          <SelectedInfo />
+          <SelectedInfo nodeId={selected} />
         ) : (
           <div className="flex-1 flex items-center justify-center p-4" data-testid="no-selection-state">
             <div className="text-center">
