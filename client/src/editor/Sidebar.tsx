@@ -1,6 +1,6 @@
 import { Element, useEditor } from '@craftjs/core';
-import { Container, Text, Button, Image, FAQ, Navigation } from './elements';
-import { Square, Type, MousePointer, ImageIcon, Columns, Grid3X3, HelpCircle, Menu } from 'lucide-react';
+import { Container, Text, Button, Image, FAQ, Navigation, PoorHero, Hero } from './elements';
+import { Square, Type, MousePointer, ImageIcon, Columns, Grid3X3, HelpCircle, Menu, Star, Sparkles } from 'lucide-react';
 
 const DraggableItem = ({ 
   children, 
@@ -74,6 +74,22 @@ export const Sidebar = () => {
           description="Visual content"
         >
           <Image />
+        </DraggableItem>
+
+        <DraggableItem
+          icon={<Star className="h-4 w-4 text-orange-600" />}
+          title="PoorHero"
+          description="Hero section"
+        >
+          <PoorHero />
+        </DraggableItem>
+
+        <DraggableItem
+          icon={<Sparkles className="h-4 w-4 text-purple-600" />}
+          title="Hero"
+          description="Advanced hero section"
+        >
+          <Hero />
         </DraggableItem>
 
         <DraggableItem
